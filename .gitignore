@@ -5,18 +5,33 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Production builds
+# Production builds and caches
 dist/
 build/
+coverage/
+.cache/
+.vite/
+*.tsbuildinfo
 
-# Environment variables
+# Environment variables and credentials
 .env
-.env.example
-client/.env
-server/.env
-server/.env.example
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!.env.*.example
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+
+# Private keys and credential exports
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials*.json
+service-account*.json
 
 # IDE specific files
 .vscode/
