@@ -11,8 +11,10 @@ build/
 
 # Environment variables
 .env
+.env.example
 client/.env
 server/.env
+server/.env.example
 .env.local
 .env.*.local
 
