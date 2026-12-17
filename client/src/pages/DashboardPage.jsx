@@ -52,6 +52,8 @@ export const DashboardPage = () => {
   const [updatingRSVPStatus, setUpdatingRSVPStatus] = useState(false);
   const [updatingMemorySharingStatus, setUpdatingMemorySharingStatus] = useState(false);
   const [updatingWeddingPhase, setUpdatingWeddingPhase] = useState(false);
+  const [pendingPhotos, setPendingPhotos] = useState([]);
+  const [moderatingPhotoId, setModeratingPhotoId] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
   const loadDashboard = async (token) => {
@@ -61,6 +63,12 @@ export const DashboardPage = () => {
       const data = await dashboardService.getData(token);
       setDashboard(data);
       setAccessToken(token);
+      try {
+        const pending = await dashboardService.getPendingPhotos(token);
+        setPendingPhotos(pending.photos || []);
+      } catch {
+        setPendingPhotos([]);
+      }
     } catch (error) {
       setDashboard(null);
       setAccessToken('');
@@ -74,6 +82,32 @@ export const DashboardPage = () => {
     event.preventDefault();
     const token = tokenInput.trim();
     if (token) loadDashboard(token);
+  };
+
+  const handleApprovePhoto = async (fileId) => {
+    setModeratingPhotoId(fileId);
+    setErrorMessage('');
+    try {
+      await dashboardService.approveMemoryPhoto(accessToken, fileId);
+      setPendingPhotos((current) => current.filter((photo) => photo.id !== fileId));
+    } catch (error) {
+      setErrorMessage(error.message || 'Could not approve photo.');
+    } finally {
+      setModeratingPhotoId('');
+    }
+  };
+
+  const handleRejectPhoto = async (fileId) => {
+    setModeratingPhotoId(fileId);
+    setErrorMessage('');
+    try {
+      await dashboardService.rejectMemoryPhoto(accessToken, fileId);
+      setPendingPhotos((current) => current.filter((photo) => photo.id !== fileId));
+    } catch (error) {
+      setErrorMessage(error.message || 'Could not reject photo.');
+    } finally {
+      setModeratingPhotoId('');
+    }
   };
 
   const handleSignOut = () => {
@@ -353,6 +387,52 @@ export const DashboardPage = () => {
           >
             <span className={`absolute left-1 h-6 w-6 rounded-full shadow transition-transform ${dashboard.memorySharingEnabled ? 'translate-x-6 bg-emerald-200' : 'translate-x-0 bg-slate-300'}`} />
           </button>
+        </section>
+
+        <section className="mt-10" aria-labelledby="memory-approvals-title">
+          <div className="mb-4 flex items-end justify-between gap-4">
+            <div>
+              <p className="eyebrow mb-2">Guest submissions</p>
+              <h2 id="memory-approvals-title" className="font-serif text-2xl font-semibold text-white">Memory approvals</h2>
+            </div>
+            <span className="text-xs text-white/50">{pendingPhotos.length} pending</span>
+          </div>
+
+          {pendingPhotos.length ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {pendingPhotos.map((photo) => {
+                const busy = moderatingPhotoId === photo.id;
+                return (
+                  <article key={photo.id} className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
+                    <img src={photo.url} alt={photo.name} className="aspect-square w-full object-cover" />
+                    <div className="p-3">
+                      <p className="truncate text-xs text-white/60">{photo.name}</p>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleApprovePhoto(photo.id)}
+                          disabled={busy}
+                          className="min-h-10 rounded-lg bg-emerald-300 px-2 text-xs font-semibold text-slate-950 disabled:opacity-50"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRejectPhoto(photo.id)}
+                          disabled={busy}
+                          className="min-h-10 rounded-lg border border-rose-300/30 px-2 text-xs font-semibold text-rose-200 disabled:opacity-50"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="border-y border-white/10 py-8 text-center text-sm text-white/45">No images waiting for approval.</div>
+          )}
         </section>
 
         <section className="mt-10" aria-labelledby="ratings-title">

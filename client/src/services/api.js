@@ -105,6 +105,20 @@ export const shareMemoriesService = {
       throw error;
     }
   },
+
+  uploadPhotos: async (files) => {
+    const formData = new FormData();
+    for (const file of files) formData.append('photos', file);
+    try {
+      const response = await api.post('/guest-photos/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return response.data;
+    } catch (error) {
+      if (error.response?.data) throw error.response.data;
+      throw error;
+    }
+  },
 };
 
 export const weddingPhaseService = {
@@ -163,6 +177,32 @@ export const dashboardService = {
       }
       throw error;
     }
+  },
+
+  getPendingPhotos: async (accessToken) => {
+    try {
+      const response = await api.get('/guest-photos/pending', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      return response.data;
+    } catch (error) {
+      if (error.response?.data) throw error.response.data;
+      throw error;
+    }
+  },
+
+  approveMemoryPhoto: async (accessToken, fileId) => {
+    const response = await api.post(`/guest-photos/pending/${fileId}/approve`, {}, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    return response.data;
+  },
+
+  rejectMemoryPhoto: async (accessToken, fileId) => {
+    const response = await api.delete(`/guest-photos/pending/${fileId}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    return response.data;
   },
 
   setMemorySharingEnabled: async (accessToken, enabled) => {

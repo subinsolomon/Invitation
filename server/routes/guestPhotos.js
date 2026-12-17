@@ -1,6 +1,22 @@
 import express from 'express';
+import multer from 'multer';
+import { requireAdminToken } from '../middleware/adminAuth.js';
+import { isMemorySharingEnabled } from '../services/feedbackSettings.js';
+import {
+  approvePendingPhoto,
+  listPendingPhotos,
+  rejectPendingPhoto,
+  uploadPendingPhotos,
+} from '../services/memoryUploads.js';
 
 const router = express.Router();
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 10 },
+  fileFilter: (_req, file, callback) => {
+    callback(null, file.mimetype?.startsWith('image/'));
+  },
+});
 
 const GUEST_PHOTOS_FOLDER_ID = process.env.GUEST_PHOTOS_FOLDER_ID || 'your_folder_id_here';
 const GOOGLE_DRIVE_API_KEY = process.env.GOOGLE_DRIVE_API_KEY;
@@ -125,6 +141,61 @@ router.get('/health', async (req, res) => {
  * GET /api/guest-photos
  * Returns list of guest photos from Google Drive folder
  */
+router.post('/upload', upload.array('photos', 10), async (req, res) => {
+  try {
+    if (!(await isMemorySharingEnabled())) {
+      return res.status(403).json({ message: 'Photo sharing is currently unavailable.' });
+    }
+    if (!req.files?.length) {
+      return res.status(400).json({ message: 'Choose at least one image to upload.' });
+    }
+
+    const uploaded = await uploadPendingPhotos(req.files);
+    res.status(201).json({
+      success: true,
+      message: 'Images submitted. They will appear after admin approval.',
+      uploaded,
+    });
+  } catch (error) {
+    console.error('Memory upload failed:', error);
+    if (error.code === 'DRIVE_CREDENTIALS_MISSING' || error.code === 'DRIVE_CREDENTIALS_INVALID') {
+      return res.status(503).json({
+        message: error.message,
+        code: error.code,
+      });
+    }
+    res.status(500).json({ message: error.message || 'Unable to upload photos right now.' });
+  }
+});
+
+router.get('/pending', requireAdminToken, async (_req, res) => {
+  try {
+    res.json({ success: true, photos: await listPendingPhotos() });
+  } catch (error) {
+    console.error('Unable to list pending memories:', error);
+    res.status(500).json({ message: 'Unable to load pending photos.' });
+  }
+});
+
+router.post('/pending/:fileId/approve', requireAdminToken, async (req, res) => {
+  try {
+    res.json({ success: true, photo: await approvePendingPhoto(req.params.fileId) });
+  } catch (error) {
+    console.error('Unable to approve memory:', error);
+    res.status(500).json({ message: 'Unable to approve photo.' });
+  }
+});
+
+router.delete('/pending/:fileId', requireAdminToken, async (req, res) => {
+  try {
+    await rejectPendingPhoto(req.params.fileId);
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Unable to reject memory:', error);
+    res.status(500).json({ message: 'Unable to reject photo.' });
+  }
+});
+
 router.get('/', async (req, res) => {
   try {
     console.log('\n📸 Guest photos request started...');
